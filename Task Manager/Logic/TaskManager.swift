@@ -9,6 +9,12 @@ import Foundation
 
 class TaskManager {
     
+    enum TaskItem {
+        case business(BusinessTask)
+        case personal(PersonalTask)
+        case list(ListTask)
+    }
+    
     var storage: [String: TaskItem] = [:]
     
     func addBusinessTask(
@@ -19,6 +25,10 @@ class TaskManager {
         status: Status,
         estimate: Int
     ) throws -> BusinessTask {
+        guard !title.isEmpty, !summary.isEmpty else {
+            throw TaskError.emptyValue
+        }
+        
         guard storage[title] == nil else {
             throw TaskError.duplicateTitle
         }
@@ -42,6 +52,10 @@ class TaskManager {
         priority: Priority,
         status: Status
     ) throws -> PersonalTask {
+        guard !title.isEmpty, !summary.isEmpty else {
+            throw TaskError.emptyValue
+        }
+        
         guard storage[title] == nil else {
             throw TaskError.duplicateTitle
         }
@@ -65,6 +79,10 @@ class TaskManager {
         guard storage[title] == nil else {
             throw TaskError.duplicateTitle
         }
+        guard !title.isEmpty, !summary.isEmpty else {
+            throw TaskError.emptyValue
+        }
+        
         let task = ListTask (
             title: title,
             summary: summary,
@@ -86,9 +104,9 @@ class TaskManager {
         guard let existing = storage[title] else {
             throw TaskError.notFound
         }
-
-        guard case .business = existing else {
-            throw TaskError.typeMismatch
+        
+        guard !title.isEmpty, !summary.isEmpty else {
+            throw TaskError.emptyValue
         }
 
         let updatedBusinessTask = BusinessTask(
@@ -114,9 +132,9 @@ class TaskManager {
         guard let existing = storage[title] else {
             throw TaskError.notFound
         }
-
-        guard case .personal = existing else {
-            throw TaskError.typeMismatch
+        
+        guard !title.isEmpty, !summary.isEmpty else {
+            throw TaskError.emptyValue
         }
 
         let updatedPersonalTask = PersonalTask(
@@ -139,9 +157,9 @@ class TaskManager {
         guard let existing = storage[title] else {
             throw TaskError.notFound
         }
-
-        guard case .list = existing else {
-            throw TaskError.typeMismatch
+        
+        guard !title.isEmpty, !summary.isEmpty else {
+            throw TaskError.emptyValue
         }
 
         let updatedListTask = ListTask(
@@ -149,6 +167,7 @@ class TaskManager {
             summary: summary,
             items: items
         )
+        
 
         storage[title] = .list(updatedListTask)
 
@@ -163,7 +182,7 @@ class TaskManager {
         }
         
         guard case let .business(task) = existing else {
-            throw TaskError.typeMismatch
+            throw TaskError.wrongType
         }
 
         return task
@@ -177,7 +196,7 @@ class TaskManager {
         }
         
         guard case let .personal(task) = existing else {
-            throw TaskError.typeMismatch
+            throw TaskError.wrongType
         }
 
         return task
@@ -191,7 +210,7 @@ class TaskManager {
         }
         
         guard case let .list(task) = existing else {
-            throw TaskError.typeMismatch
+            throw TaskError.wrongType
         }
         
         return task
@@ -203,7 +222,7 @@ class TaskManager {
         }
         
         guard case let .business(task) = existing else {
-            throw TaskError.typeMismatch
+            throw TaskError.wrongType
         }
         
         storage.removeValue(forKey: title)
@@ -219,7 +238,7 @@ class TaskManager {
         }
         
         guard case let .personal(task) = existing else {
-            throw TaskError.typeMismatch
+            throw TaskError.wrongType
         }
         
         storage.removeValue(forKey: title)
@@ -235,7 +254,7 @@ class TaskManager {
         }
         
         guard case let .list(task) = existing else {
-            throw TaskError.typeMismatch
+            throw TaskError.wrongType
         }
         
         storage.removeValue(forKey: title)
@@ -243,6 +262,81 @@ class TaskManager {
         return task
     }
     
+    var listTask: [ListTask] {
+        let allListTasks = storage.values
+        var filteredListTasks: [ListTask] = []
+        
+        for value in allListTasks {
+            switch value {
+            case .list(let listTask):
+                filteredListTasks.append(listTask)
+            case .personal, .business: continue
+            }
+        }
+        return filteredListTasks
+    }
+    
+    var personalTaskSort: [PersonalTask] {
+        storage.values
+            .compactMap { value in
+                if case let .personal(task) = value {
+                    return task
+                } else {
+                    return nil
+                }
+            }
+            .sorted { $0.priority.rawValue > $1.priority.rawValue }
+    }
+    
+    var businessTaskSort: [BusinessTask] {
+        storage.values
+            .compactMap { value in
+                if case let .business(task) = value {
+                    return task
+                } else {
+                    return nil
+                }
+            }
+            .sorted { $0.priority.rawValue > $1.priority.rawValue }
+    }
+    
+    var listTaskSort: [ListTask] {
+        storage.values
+            .compactMap { value in
+                if case let .list(task) = value {
+                    return task
+                } else {
+                    return nil
+                }
+                
+            }
+            .sorted { $0.title < $1.title }
+        
+    }
+    
+    var businessAndPersonalTasksSorted: [TaskItem] {
+        let unitedTasks = storage.values.reduce(into: [TaskItem]()) { result, value in
+            switch value {
+            case .business, .personal:
+                result.append(value)
+            case .list:
+                break
+            }
+        }
+        
+        let sortedPriority = unitedTasks.sorted { first, second in
+            func priority(of item: TaskItem) -> Int {
+                switch item {
+                case .business(let task): return task.priority.rawValue
+                case .personal(let task): return task.priority.rawValue
+                case .list: return -1
+                }
+            }
+            return priority(of: first) > priority(of: second)
+        }
+        
+        return sortedPriority
+    }
     
     }
     
